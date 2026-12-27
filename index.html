@@ -114,7 +114,7 @@ button:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
 <nav class="bar">
  <button class="nv" id="prev" aria-label="이전 구절"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 4.6v14.8a1 1 0 0 1-1.53.85L4.9 13.7a2 2 0 0 1 0-3.4L15.47 3.75A1 1 0 0 1 17 4.6z"/></svg></button>
  <div class="mid">
-  <button class="tg" id="allw" aria-pressed="false">Semua kata<small>단어 모두 보기</small></button>
+  <button class="tg" id="say" aria-pressed="false"><span class="lb">Dengar</span><small>음성 듣기</small></button>
   <button class="tg" id="openIdx">Daftar<small>목차</small></button>
  </div>
  <button class="nv" id="next" aria-label="다음 구절"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.6v14.8a1 1 0 0 0 1.53.85L19.1 13.7a2 2 0 0 0 0-3.4L8.53 3.75A1 1 0 0 0 7 4.6z"/></svg></button>
@@ -150,7 +150,7 @@ const setFs=v=>{fs=Math.min(1.6,Math.max(0.8,Math.round(v*10)/10));document.docu
 setFs(fs);
 $("fminus").onclick=()=>setFs(fs-0.1);$("fplus").onclick=()=>setFs(fs+0.1);
 const allOpen=()=>{const bs=[...pages[cur].querySelectorAll(".wt")];return bs.length&&bs.every(b=>b.getAttribute("aria-expanded")==="true")};
-const sync=()=>{$("prev").disabled=cur===0;$("next").disabled=cur===N-1;$("allw").setAttribute("aria-pressed",allOpen());
+let shown=-1;const sync=()=>{if(shown!==cur){if(shown>=0&&typeof stopSay==="function")stopSay();shown=cur}$("prev").disabled=cur===0;$("next").disabled=cur===N-1;
  [...$("list").children].forEach((b,i)=>b.classList.toggle("cur",i===cur));
  try{localStorage.setItem("kata-last",cur)}catch(e){}if(location.hash!=="#v"+(cur+1))history.replaceState(null,"","#v"+(cur+1))};
 const go=i=>{i=Math.max(0,Math.min(N-1,i));pages[i].scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"})};
@@ -160,7 +160,15 @@ $("prev").onclick=()=>go(cur-1);$("next").onclick=()=>go(cur+1);
 document.addEventListener("keydown",e=>{if($("dlg").classList.contains("open")){if(e.key==="Escape")closeIdx();return}if(e.key==="ArrowLeft")go(cur-1);if(e.key==="ArrowRight")go(cur+1)});
 const setW=(b,open)=>{b.setAttribute("aria-expanded",open);b.setAttribute("aria-label",open?"단어 풀이 접기":"단어 풀이 보기");$(b.getAttribute("aria-controls")).hidden=!open};
 pager.addEventListener("click",e=>{const b=e.target.closest(".wt");if(!b)return;setW(b,b.getAttribute("aria-expanded")!=="true");sync()});
-$("allw").onclick=()=>{const open=!allOpen();pages[cur].querySelectorAll(".wt").forEach(b=>setW(b,open));sync()};
+const AU="audio/",au=new Audio(),say=$("say"),bl={};let pn=-1,tk=0;
+const sayUI=(on,msg)=>{say.setAttribute("aria-pressed",on);say.querySelector(".lb").textContent=on?"Berhenti":"Dengar";say.querySelector("small").textContent=msg||(on?"멈추기":"음성 듣기")};
+const stopSay=()=>{tk++;au.pause();pn=-1;sayUI(false)};
+au.onended=()=>{pn=-1;sayUI(false)};
+say.onclick=async()=>{if(pn===cur){stopSay();return}
+ const n=cur,my=++tk;au.pause();pn=n;sayUI(true,"불러오는 중");
+ try{if(!bl[n]){const r=await fetch(AU+String(n+1).padStart(2,"0")+".mp3");if(!r.ok)throw 0;bl[n]=URL.createObjectURL(await r.blob())}
+  if(my!==tk)return;au.src=bl[n];au.currentTime=0;await au.play();sayUI(true)}
+ catch(e){if(my!==tk)return;pn=-1;sayUI(false,"인터넷 연결 확인");setTimeout(()=>{if(pn<0)sayUI(false)},2500)}};
 const openIdx=()=>{$("dlg").classList.add("open");const c=$("list").querySelector(".cur");if(c)c.scrollIntoView({block:"center"});$("closeIdx").focus()};
 const closeIdx=()=>{$("dlg").classList.remove("open");$("openIdx").focus()};
 $("openIdx").onclick=openIdx;$("closeIdx").onclick=closeIdx;
